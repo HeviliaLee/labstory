@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {build, runtime, localOnly=false} = {"build":"1.8.3-817d30cd3b","runtime":{"lab.wasm":{"gzip":true,"size":32012415,"parts":[{"url":"core-0-422e69ff99.dat","sha256":"422e69ff99894f7c9f359ea5c4e5d6a96e5c07bef337fcb2dd17df69e4887422","size":3145728},{"url":"core-1-397364ac62.dat","sha256":"397364ac62ca6f72629adc91b3d085d7545661811b34e49cca9b429a70765c3e","size":3145728},{"url":"core-2-c1f8286238.dat","sha256":"c1f8286238f7023d5f89a39512970af6a125a753f7dad94a5ad847d508ffca27","size":3145728},{"url":"core-3-97f8cb13b9.dat","sha256":"97f8cb13b9092807d0fc0e9c7382cff78526b9b2cc45f5d1260254e45eca8344","size":183023}]},"lab.pck":{"gzip":false,"size":17402832,"parts":[{"url":"data-0-69a60a2339.dat","sha256":"69a60a233996b216b332bf3f0569e9a3ef3fe26edc763d4555bd3005c9678042","size":3145728},{"url":"data-1-f66d2c3ebe.dat","sha256":"f66d2c3ebece8956af62063d0fab1640cf7b3d352c5b6522bbb2868e91f34317","size":3145728},{"url":"data-2-8634a33608.dat","sha256":"8634a33608042bb008206ea2fbfa4b5e28901caec7480ca76f92424e5c14fbe3","size":3145728},{"url":"data-3-26fc33cf6d.dat","sha256":"26fc33cf6d09aa7f9b24c9f7e962098585967a2bcf4e7f66ac7c5b25e09e0887","size":3145728},{"url":"data-4-2888810b08.dat","sha256":"2888810b086aefa0c5197db1b4db30f3951804fed9c6dcdcab6d89a441f307e2","size":3145728},{"url":"data-5-22c7f07770.dat","sha256":"22c7f0777066722e194377181d3dbf8d78e6dc11745329ec589b2426f8b01a72","size":1674192}]}},"localOnly":true};
+  const {build, runtime, localOnly=false} = {"build":"1.8.4-371795794d","runtime":{"lab.wasm":{"gzip":true,"size":32012415,"parts":[{"url":"core-0-422e69ff99.dat","sha256":"422e69ff99894f7c9f359ea5c4e5d6a96e5c07bef337fcb2dd17df69e4887422","size":3145728},{"url":"core-1-397364ac62.dat","sha256":"397364ac62ca6f72629adc91b3d085d7545661811b34e49cca9b429a70765c3e","size":3145728},{"url":"core-2-c1f8286238.dat","sha256":"c1f8286238f7023d5f89a39512970af6a125a753f7dad94a5ad847d508ffca27","size":3145728},{"url":"core-3-97f8cb13b9.dat","sha256":"97f8cb13b9092807d0fc0e9c7382cff78526b9b2cc45f5d1260254e45eca8344","size":183023}]},"lab.pck":{"gzip":false,"size":24246084,"parts":[{"url":"data-0-3436cda099.dat","sha256":"3436cda099f0e554357facf5c56365a3e2e39e074077942b5c5c5ef59aba56b3","size":3145728},{"url":"data-1-f66d2c3ebe.dat","sha256":"f66d2c3ebece8956af62063d0fab1640cf7b3d352c5b6522bbb2868e91f34317","size":3145728},{"url":"data-2-8634a33608.dat","sha256":"8634a33608042bb008206ea2fbfa4b5e28901caec7480ca76f92424e5c14fbe3","size":3145728},{"url":"data-3-26fc33cf6d.dat","sha256":"26fc33cf6d09aa7f9b24c9f7e962098585967a2bcf4e7f66ac7c5b25e09e0887","size":3145728},{"url":"data-4-d1d4a9fa41.dat","sha256":"d1d4a9fa41a61007d9a96077942679511443fd05af6ae891656f49d119efaa39","size":3145728},{"url":"data-5-d37ed54e87.dat","sha256":"d37ed54e87bae5434e2951f7fc256c89536f8008e14e0e1cea45e8375bffed5f","size":3145728},{"url":"data-6-139b9b78f4.dat","sha256":"139b9b78f46ff2cc9244b78c7c2672e3d23211959e00555760909511cfa8a25c","size":3145728},{"url":"data-7-61faecebb6.dat","sha256":"61faecebb6c84ff1a4641290b8f63464aece7dc60d30cebee2b12854cc79eaef","size":2225988}]}},"localOnly":true};
   const $ = id => document.getElementById(id);
   const root = document.documentElement, game = $('game');
   let bridge, engine, bootTimer, started=false, mounted=false, dead=false, decoder;
@@ -141,10 +141,12 @@
     }
   },true);
   document.addEventListener('keyup',e=>{if(!$('modal').hidden)e.stopPropagation();},true);
+  let editing='name';
   $('sign').addEventListener('submit',event=>{
     event.preventDefault();
     const text=$('lab-name').value.normalize('NFC').trim();
-    closeSheet();bridge?.('name',text);
+    const command=editing;
+    closeSheet();bridge?.(command,text);
   });
   document.addEventListener('click',e=>{
     const command=e.target.closest('[data-cmd]')?.dataset.cmd;
@@ -157,6 +159,7 @@
     }else if(bridge){bridge(command);game.focus({preventScroll:true});}
   });
   function renameLab(text,teacher=false){
+    editing='name';
     sheet('name');
     const field=$('lab-name');
     $('sheet-name').textContent=teacher?'导师姓名':'实验室的门牌';
@@ -165,6 +168,18 @@
     document.querySelector('label[for="lab-name"]').textContent=teacher?'导师姓名，最多 8 个字。':'给实验室起个名字，最多 12 个字。';
     document.querySelector('#sign button[type=submit]').textContent=teacher?'使用姓名':'挂好门牌';
     field.value=text;
+    field.focus({preventScroll:true});field.select();
+  }
+  function editTitle(text,search=false){
+    editing=search?'paper_search':'paper_title';
+    sheet('name');
+    const field=$('lab-name');
+    $('sheet-name').textContent=search?'查找论文':'改个题目';
+    field.maxLength=search?64:160;
+    field.placeholder=search?'输入题名、期刊或作者':'输入新标题';
+    document.querySelector('label[for="lab-name"]').textContent=search?'留空可查看全部。':'最多 160 字。只改这篇稿子，原来的课题名会保留。';
+    document.querySelector('#sign button[type=submit]').textContent=search?'查找':'用这个标题';
+    field.value=String(text||'').slice(0,field.maxLength);
     field.focus({preventScroll:true});field.select();
   }
   function meter(progress,msg) {
@@ -292,13 +307,40 @@
   }
   let savedURL='',pendingRead=0;
   const choose=$('carry-file'),download=$('carry-get');
+  function showFile(){
+    sheet('carry');pendingRead++;
+    choose.hidden=true;download.hidden=false;
+    download.removeAttribute('target');download.removeAttribute('rel');
+    download.removeAttribute('href');download.removeAttribute('download');
+    download.textContent='保存到文件';
+    if(savedURL){URL.revokeObjectURL(savedURL);savedURL='';}
+  }
+  function openPaper(doi){
+    const id=String(doi).trim();
+    if(!/^10\.\d{4,9}\/[!-~]{1,250}$/i.test(id))return;
+    const url='https://doi.org/'+id.split('/').map(encodeURIComponent).join('/');
+    showFile();
+    $('sheet-name').textContent='前往论文原文';
+    $('carry-tip').textContent='DOI '+id+'。将在新标签页打开出版方页面，需要联网。能否阅读全文取决于期刊。';
+    download.href=url;download.target='_blank';download.rel='noopener noreferrer';
+    download.textContent='打开原文';
+  }
+  function exportPicture(data,filename){
+    if(typeof data!=='string'||data.length>24000000||!data.startsWith('iVBORw0KGgo'))return false;
+    let bytes;
+    try{bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));}catch{return false;}
+    showFile();
+    $('sheet-name').textContent='存一张纪念照';
+    $('carry-tip').textContent='保存 PNG 图片。手机如果直接打开了图片，可以长按存入相册。';
+    savedURL=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+    download.textContent='保存图片';
+    download.href=savedURL;download.download=(String(filename||'实验室物语').replace(/\.png$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,105)||'实验室物语')+'.png';
+    return true;
+  }
   function exportLab(text,filename){
-    sheet('carry');
-    pendingRead++;
+    showFile();
     $('sheet-name').textContent='带走这份进度';
     $('carry-tip').textContent='点「保存到文件」下载。换设备时，在标题点「读取存档」，再选「备份与换机」。';
-    choose.hidden=true;download.hidden=false;
-    if(savedURL)URL.revokeObjectURL(savedURL);
     savedURL=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
     download.href=savedURL;download.download=filename;
   }
@@ -318,7 +360,7 @@
       closeSheet();bridge?.('import181',text);
     }catch{$('carry-tip').textContent='没有读到文件，原存档不受影响。';}
   });
-  window.LabScreen=Object.freeze({load,attach,view,renameLab,openCloud,importLab,exportLab,localOnly,openGuide:()=>sheet('guide'),
+  window.LabScreen=Object.freeze({load,attach,view,renameLab,editTitle,exportPicture,openPaper,openCloud,importLab,exportLab,localOnly,openGuide:()=>sheet('guide'),
     audio:typeof window.AudioContext==='function' || typeof window.webkitAudioContext==='function'});
   async function run(){
     if(started||dead)return;
