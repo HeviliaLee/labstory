@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN" data-view="loading" data-portrait="false">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:; base-uri 'self'; object-src 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#112b50">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="实验室物语">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no,address=no,email=no">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-180.png" sizes="180x180">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="shell.css">
+<title>实验室物语 v1.8.3</title>
+</head>
+<body>
+<div id="safe">
+  <main id="play">
+    <div id="stage">
+      <canvas id="game" width="1280" height="720" tabindex="0" aria-label="实验室物语，横屏游玩。单指点选或拖动，双指缩放。"></canvas>
+    </div>
+    <aside id="rail" aria-label="触控工具">
+      <button data-cmd="zoom" title="放大" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M3 6h3V3h9v3h3v9h-3v3H6v-3H3zM15 15l6 6M7 10.5h7m-3.5-3.5v7"/></svg></button>
+      <button data-cmd="fit" title="还原全景" aria-label="还原全景"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 9h8v6H8z"/></svg></button>
+      <button id="full" data-cmd="full" title="切换全屏" aria-label="切换全屏" hidden><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M4 4l6 6m10-6l-6 6m6 10l-6-6M4 20l6-6"/></svg></button>
+      <button data-cmd="guide" class="cloud" title="离线与安装" aria-label="离线与安装"><svg viewBox="0 0 24 24"><path d="M5 17H2v-7h4V7h3V4h7v3h3v3h3v7h-3M12 10v11m-4-4l4 4 4-4"/></svg><i class="lamp"></i></button>
+    </aside>
+  </main>
+  <section id="tilt" aria-label="竖屏提示">
+    <header><img src="cat-4.png" width="80" height="60" alt="纸箱里的海盗"><div><h1>手机横过来，字会大很多。</h1><p>打不开横屏？先关掉屏幕方向锁。</p></div></header>
+    <div class="tools"><button data-cmd="zoom">放大</button><button data-cmd="fit">还原</button><button data-cmd="guide" class="gold"><i class="lamp"></i><span data-state>检查离线包</span></button></div>
+    <p class="install-note" id="tilt-note">在 Safari 里点分享，选“添加到主屏幕”。第一次从图标打开时保持联网。</p>
+  </section>
+</div>
+<section id="splash" aria-label="准备实验室">
+  <div class="slab">
+    <div class="bluebar"><span class="stripe"></span>实验室物语 <span class="en">v1.8.3　LAB STORY</span></div>
+    <div class="loading-body">
+      <div class="pirate" aria-label="海盗"><img src="cat-1.png" alt=""><img src="cat-0.png" alt=""></div>
+      <div class="load-txt">
+        <h1 id="caption">开门啦，海盗。</h1>
+        <p id="message" role="status">正在准备实验室…</p>
+        <progress id="meter" max="100" value="4" aria-label="准备进度"></progress>
+        <div class="try"><a id="rescue" href="./">一直没动？点这里重新打开</a><button id="retry" hidden class="gold">重新打开</button><button id="online" hidden>先联网玩</button></div>
+      </div>
+    </div>
+    <footer><i class="lamp"></i><span data-state>检查离线包</span><span id="load-note">直连版 · 首次打开请保持联网</span></footer>
+  </div>
+  <noscript>请允许浏览器运行 JavaScript 后再打开。</noscript>
+</section>
+<div class="shade" id="modal" hidden>
+ <section class="slab" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+  <div class="bluebar"><span class="stripe"></span><span id="sheet-name">手机上的实验室</span><button class="close" data-cmd="close" aria-label="返回游戏">×</button></div>
+  <div class="sheet" id="guide">
+   <div class="status"><i class="lamp"></i><strong data-state>检查离线包</strong><button class="small" id="again" hidden>重试</button><button class="small gold" id="update" hidden>更新</button></div>
+   <p id="detail" aria-live="polite"></p>
+   <h2>放到主屏幕</h2>
+   <p id="install">用 Safari 打开，点“分享” → “添加到主屏幕”，保留“作为网页 App 打开”。从主屏幕图标联网进一次，看到“可离线”就能断网玩。</p>
+   <h2>用手指玩</h2>
+   <p>点人、工位或按钮。拖动画面看别处，双指放大地图或文字。摆家具时拖到格子上，再点确定。见到海盗，顺着背轻轻摸。</p>
+   <h2>直连版存档</h2>
+   <p>进度保存在这台设备上。换手机前，点「存档 → 备份与换机」导出文件。请从同一个图标或浏览器继续玩。</p>
+   <div class="bottom"><small id="version"></small><a href="LICENSES.txt" target="_blank" rel="noopener">开源许可</a><button class="gold" data-cmd="close">回到实验室</button></div>
+  </div>
+   <div class="sheet" id="carry181" hidden>
+    <p id="carry-tip" aria-live="polite"></p>
+    <input id="carry-file" type="file" accept=".labstory,.sav,application/octet-stream,application/json" aria-label="选择实验室存档">
+    <div class="bottom"><button data-cmd="close">返回游戏</button><a id="carry-get" download>保存到文件</a></div>
+   </div>
+   <form class="sheet" id="sign" hidden>
+    <label for="lab-name">给实验室起个名字，最多 12 个字。</label>
+    <input autocomplete="off" type="text" enterkeyhint="done" id="lab-name" maxlength="12" placeholder="青禾实验室">
+    <div class="bottom"><button type="button" data-cmd="close">取消</button><button type="submit" class="gold">挂好门牌</button></div>
+  </form>
+ </section>
+</div>
+<script src="cache-client.js"></script>
+<script src="phone-save.js"></script>
+<script src="lab.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>
