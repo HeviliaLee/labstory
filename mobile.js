@@ -1,0 +1,368 @@
+(() => {
+  'use strict';
+  const {build, runtime, localOnly=false} = {"build":"1.8.3-817d30cd3b","runtime":{"lab.wasm":{"gzip":true,"size":32012415,"parts":[{"url":"core-0-422e69ff99.dat","sha256":"422e69ff99894f7c9f359ea5c4e5d6a96e5c07bef337fcb2dd17df69e4887422","size":3145728},{"url":"core-1-397364ac62.dat","sha256":"397364ac62ca6f72629adc91b3d085d7545661811b34e49cca9b429a70765c3e","size":3145728},{"url":"core-2-c1f8286238.dat","sha256":"c1f8286238f7023d5f89a39512970af6a125a753f7dad94a5ad847d508ffca27","size":3145728},{"url":"core-3-97f8cb13b9.dat","sha256":"97f8cb13b9092807d0fc0e9c7382cff78526b9b2cc45f5d1260254e45eca8344","size":183023}]},"lab.pck":{"gzip":false,"size":17402832,"parts":[{"url":"data-0-69a60a2339.dat","sha256":"69a60a233996b216b332bf3f0569e9a3ef3fe26edc763d4555bd3005c9678042","size":3145728},{"url":"data-1-f66d2c3ebe.dat","sha256":"f66d2c3ebece8956af62063d0fab1640cf7b3d352c5b6522bbb2868e91f34317","size":3145728},{"url":"data-2-8634a33608.dat","sha256":"8634a33608042bb008206ea2fbfa4b5e28901caec7480ca76f92424e5c14fbe3","size":3145728},{"url":"data-3-26fc33cf6d.dat","sha256":"26fc33cf6d09aa7f9b24c9f7e962098585967a2bcf4e7f66ac7c5b25e09e0887","size":3145728},{"url":"data-4-2888810b08.dat","sha256":"2888810b086aefa0c5197db1b4db30f3951804fed9c6dcdcab6d89a441f307e2","size":3145728},{"url":"data-5-22c7f07770.dat","sha256":"22c7f0777066722e194377181d3dbf8d78e6dc11745329ec589b2426f8b01a72","size":1674192}]}},"localOnly":true};
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement, game = $('game');
+  let bridge, engine, bootTimer, started=false, mounted=false, dead=false, decoder;
+  let maxProgress=4, warm=true, resumeTimer, deadline=0;
+  function armStartup() {
+    clearTimeout(bootTimer);
+    if(mounted||dead||document.hidden)return;
+    if(!started) {
+      bootTimer=setTimeout(()=>{$('online').hidden=false;},7000);
+      return;
+    }
+    if(deadline===0)return;
+    bootTimer=setTimeout(()=>{
+      if(!mounted && !document.hidden)fail('等得有点久。','检查网络和剩余空间，关闭其他游戏窗口后重试。');
+    },deadline);
+  }
+  const standalone=navigator.standalone===true || matchMedia('(display-mode: standalone)').matches;
+  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const isPhone=apple || navigator.maxTouchPoints>0 || /Android/.test(navigator.userAgent);
+  const canFull=!!(document.fullscreenEnabled && root.requestFullscreen);
+  $('version').textContent='触控版 '+build.split('-')[0];
+  $('full').hidden=!canFull || standalone;
+  if(standalone) {
+    $('tilt-note').textContent='拖动看别处，双指放大文字。本地档保存在这个图标里。';
+    $('install').textContent='已经从主屏幕打开。请在这里开始或继续游戏，浏览器标签里的进度可能和这里不同。';
+  } else if(!apple) {
+    const text=isPhone?'在浏览器菜单选“安装应用”或“添加到主屏幕”。从图标联网打开一次，等到显示“可离线”。':
+      '手机用 Safari 或 Chrome 打开这个网址，在分享或菜单里选“添加到主屏幕”。从图标联网打开一次，等到显示“可离线”。';
+    $('install').textContent=text;
+    $('tilt-note').textContent=text;
+  }
+  function fit() {
+    const w=$('safe').clientWidth, h=$('safe').clientHeight;
+    if(!w || !h)return;
+    const portrait=h>w*1.02;
+    root.dataset.portrait=String(portrait);
+    const rail=!portrait && w-h*16/9>=52 && h>=220;
+    $('rail').hidden=!rail;
+    // The backing store and Godot input coordinates stay 1280 by 720.
+    const width=Math.floor(Math.min(w-(rail?54:0), h*16/9));
+    $('stage').style.width=width+'px';
+    $('stage').style.height=Math.floor(width*9/16)+'px';
+    if(portrait) $('tilt').style.maxHeight=Math.max(0,h-Math.floor(width*9/16)-4)+'px';
+    else $('tilt').style.maxHeight='';
+    if(window.visualViewport){
+      const vv=visualViewport;
+      $('modal').style.height=vv.height+'px';
+      $('modal').style.top=vv.offsetTop+'px';
+    }
+  }
+  function adjust(){
+    fit();clearTimeout(resumeTimer);
+    resumeTimer=setTimeout(fit,210);
+  }
+  window.addEventListener('resize',adjust);
+  window.addEventListener('orientationchange',()=>{bridge?.('hide');adjust();});
+  window.visualViewport?.addEventListener('resize',adjust);
+  window.visualViewport?.addEventListener('scroll',adjust);
+  if(window.ResizeObserver)new ResizeObserver(fit).observe($('safe'));
+  adjust();
+  const stop = e => e.preventDefault();
+  for(const name of ['contextmenu','gesturestart','gesturechange','gestureend','dragstart']) game.addEventListener(name,stop,{passive:false});
+  // Emscripten 4.8 forwards both touchcancel and touchend as release.
+  // Roll back the press before the engine sees it. Do not stop propagation.
+  window.addEventListener('touchcancel',e=>{if(e.target===game)bridge?.('hide');},true);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) {
+      bridge?.('hide');
+      clearTimeout(bootTimer);
+    } else {
+      adjust();
+      armStartup();
+    }
+  },true);
+  // WebKit can lose the first frame even after the title has attached.
+  // Never auto-reload a run, a touched title or the device-pairing page.
+  const bootRetryKey='lab-graphics:'+location.pathname+':'+build;
+  let titleOnly=false, leftBoot=false;
+  function finishBoot(){
+    leftBoot=true;
+    if(!dead)try{sessionStorage.removeItem(bootRetryKey);}catch{}
+  }
+  for(const name of ['pointerdown','touchstart','keydown']){
+    window.addEventListener(name,()=>{if(mounted&&!leftBoot)finishBoot()},{capture:true,passive:true});
+  }
+  function retryGraphics(){
+    if(!started || dead || leftBoot || ((mounted || bridge) && !titleOnly))return false;
+    try{
+      if(sessionStorage.getItem(bootRetryKey))return false;
+      sessionStorage.setItem(bootRetryKey,'1');
+      if(sessionStorage.getItem(bootRetryKey)!=='1')return false;
+    }catch{return false;}
+    dead=true;
+    clearTimeout(bootTimer);
+    $('safe').inert=true;
+    $('splash').hidden=false;
+    $('online').hidden=true;
+    $('caption').textContent='画面没连上。';
+    $('message').textContent='正在重新打开实验室…';
+    setTimeout(()=>location.reload(),1800);
+    return true;
+  }
+  game.addEventListener('webglcontextlost',event => {
+    // The exported engine also registers a blocking English alert. Its
+    // modal loop can keep our recovery UI and save flush from painting.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(dead || retryGraphics())return;
+    try{bridge?.('hide');window.dispatchEvent(new Event('pagehide'));}catch{}
+    fail('画面中断了。','再打开一次，试试从最近的存档继续。');
+  },true);
+  function sheet(mode){
+    if(!mounted) return;
+    bridge?.('hide');
+    $('modal').hidden=false;
+    $('guide').hidden=mode!=='guide';
+    $('sign').hidden=mode!=='name';
+    $('carry181').hidden=mode!=='carry';
+    $('sheet-name').textContent=mode==='name'?'实验室的门牌':'手机上的实验室';
+    $('guide').scrollTop=0;
+    $('safe').inert=true;
+    if(mode==='guide') $('modal').querySelector('.close').focus({preventScroll:true});
+    fit();
+  }
+  function closeSheet(){
+    if($('modal').hidden)return;
+    $('lab-name').blur();
+    $('modal').hidden=true;
+    $('safe').inert=false;
+    game.focus({preventScroll:true});
+    window.scrollTo(0,0);
+    adjust();
+  }
+  document.addEventListener('keydown',e=>{
+    if(!$('modal').hidden){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();closeSheet();}
+    }
+  },true);
+  document.addEventListener('keyup',e=>{if(!$('modal').hidden)e.stopPropagation();},true);
+  $('sign').addEventListener('submit',event=>{
+    event.preventDefault();
+    const text=$('lab-name').value.normalize('NFC').trim();
+    closeSheet();bridge?.('name',text);
+  });
+  document.addEventListener('click',e=>{
+    const command=e.target.closest('[data-cmd]')?.dataset.cmd;
+    if(!command)return;
+    if(command==='close') closeSheet();
+    else if(command==='guide') sheet('guide');
+    else if(command==='full'){
+      const p=document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();
+      p?.then(adjust).catch(()=>{$('full').hidden=true;adjust();});
+    }else if(bridge){bridge(command);game.focus({preventScroll:true});}
+  });
+  function renameLab(text,teacher=false){
+    sheet('name');
+    const field=$('lab-name');
+    $('sheet-name').textContent=teacher?'导师姓名':'实验室的门牌';
+    field.maxLength=teacher?8:12;
+    field.placeholder=teacher?'林知远':'青禾实验室';
+    document.querySelector('label[for="lab-name"]').textContent=teacher?'导师姓名，最多 8 个字。':'给实验室起个名字，最多 12 个字。';
+    document.querySelector('#sign button[type=submit]').textContent=teacher?'使用姓名':'挂好门牌';
+    field.value=text;
+    field.focus({preventScroll:true});field.select();
+  }
+  function meter(progress,msg) {
+    if(dead||mounted)return;
+    maxProgress=Math.max(maxProgress,Math.min(progress,100));
+    $('meter').value=Math.round(maxProgress);
+    if(msg)$('message').textContent=msg;
+  }
+  function fail(caption,detail) {
+    if(dead)return;
+    dead=true;
+    clearTimeout(bootTimer);
+    $('lab-name').blur();
+    $('modal').hidden=true;
+    $('safe').inert=true;
+    $('caption').textContent=caption;
+    $('message').textContent=detail;
+    $('meter').hidden=true;
+    $('load-note').textContent='';
+    $('online').hidden=true;
+    $('retry').hidden=false;
+    $('splash').hidden=false;
+    root.dataset.view='error';
+  }
+  $('retry').onclick=()=>location.reload();
+  $('online').onclick=()=>{warm=false;run();};
+  $('again').onclick=()=>window.LabOffline?.retry();
+  $('update').onclick=()=>window.LabOffline?.applyUpdate();
+  function updateStatus({state,message,loaded,total,check}){
+    if(dead)return;
+    root.dataset.cache=state;
+    root.dataset.check=check||'';
+    bridge?.("network",state);
+    const percent=Math.floor(100*loaded/Math.max(1,total));
+    const badge=({current:'已是最新版',network:'网络异常'})[check]||({checking:'检查离线包',ready:'可离线',error:'检查下载',unsupported:'需联网',update:'新版已就绪',downloading:'下载 '+percent+'%'})[state];
+    document.querySelectorAll('[data-state]').forEach(n=>n.textContent=badge||message);
+    $('detail').textContent=message;
+    $('again').hidden=!['error','ready'].includes(state);
+    $('again').textContent=check==='network'?'重新检查':state==='ready'?'检查更新':'重试';
+    $('update').hidden=state!=='update';
+    if(state==='downloading' && !started){
+      meter(4+percent*.57, '装好离线包，下次就不用等了。');
+    }
+    if(['ready','update','error','unsupported'].includes(state) && !started){
+      warm=state==='ready'||state==='update';
+      run();
+    }
+  }
+  async function loadDecoder(){
+    if(!decoder) decoder=new Promise((resolve,reject)=>{
+      const el=document.createElement('script');
+      el.src='inflater.js';
+      el.onload=()=>resolve(window.fflate);
+      el.onerror=()=>reject(new Error('Offline decoder missing'));
+      document.head.append(el);
+    });
+    return decoder;
+  }
+  async function load(file){
+    const part=runtime[file];
+    if(!part)throw new Error('Unsupported resource');
+    const size=part.parts.reduce((n,p)=>n+p.size,0);
+    const joined=new Uint8Array(size);
+    let offset=0;
+    for(const remote of part.parts){
+      const response=await fetch(remote.url,{mode:'same-origin',credentials:'same-origin',redirect:'error'});
+      if(!response.ok)throw new Error('Game resource unavailable');
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if(bytes.length!==remote.size) throw new Error('Game resource truncated');
+      if(globalThis.crypto?.subtle) {
+        const check=await crypto.subtle.digest('SHA-256',bytes);
+        const sum=Array.from(new Uint8Array(check),b=>b.toString(16).padStart(2,'0')).join('');
+        if(remote.sha256!==sum)throw new Error('Unexpected game resource');
+      }
+      joined.set(bytes,offset);offset+=bytes.length;
+    }
+    if(!part.gzip)return new Response(joined, {headers:{'Content-Type':'application/octet-stream'}});
+    let data;
+    if(typeof DecompressionStream==='function'){
+      try{
+        const stream=new Response(joined).body.pipeThrough(new DecompressionStream('gzip'));
+        data=await new Response(stream).arrayBuffer();
+      }catch{ /* Early WebKit versions need the bundled decoder. */ }
+    }
+    if(!data)data=(await loadDecoder()).gunzipSync(joined);
+    if(data.byteLength!==part.size) throw new Error('Unexpected runtime size');
+    return new Response(data,{headers:{'Content-Type':'application/wasm'}});
+  }
+  function attach(cb){
+    if(dead)return;
+    bridge=cb;
+    deadline=0;
+    queueMicrotask(()=>cb("network",root.dataset.cache||"checking"));
+    clearTimeout(bootTimer);
+    meter(100,'进来吧。');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(dead)return;
+      mounted=true;
+      if(titleOnly)setTimeout(finishBoot,5500);
+      else finishBoot();
+      $('splash').hidden=true;
+      $('safe').inert=false;
+      fit();game.focus({preventScroll:true});
+    }));
+  }
+  function view(page,active,paused,covered){
+    if(dead)return;
+    if(page==='title'&&!active&&!covered&&!leftBoot)titleOnly=true;
+    else finishBoot();
+    root.dataset.view=page;
+    root.dataset.running=String(active && !paused && !covered && page==='floor');
+  }
+  function openCloud(href){
+    if(localOnly) return;
+    // Open only the public, fingerprint-only confirmation link. Never put
+    // the device credential, player name or any part of a save in a URL.
+    const url=new URL(href);
+    if(url.origin!=='https://labstory-seasons-mobile.lxdwtxwd.chatgpt.site' ||
+       url.pathname!=='/cloud/connect' || url.username || url.password ||
+       !/^\?d=[a-f0-9]{64}&kind=web$/.test(url.search) || url.hash) return;
+    let tab=null;
+    try{tab=window.open('about:blank','_blank')}catch{}
+    if(tab){tab.opener=null;tab.location.replace(url.href);}
+    else window.location.assign(url.href);
+  }
+  let savedURL='',pendingRead=0;
+  const choose=$('carry-file'),download=$('carry-get');
+  function exportLab(text,filename){
+    sheet('carry');
+    pendingRead++;
+    $('sheet-name').textContent='带走这份进度';
+    $('carry-tip').textContent='点「保存到文件」下载。换设备时，在标题点「读取存档」，再选「备份与换机」。';
+    choose.hidden=true;download.hidden=false;
+    if(savedURL)URL.revokeObjectURL(savedURL);
+    savedURL=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
+    download.href=savedURL;download.download=filename;
+  }
+  function importLab(){
+    sheet('carry');pendingRead++;
+    $('sheet-name').textContent='导入进度';
+    $('carry-tip').textContent='选择自己导出的 .labstory 文件。先看预览，确认以后才写入手动档。';
+    download.hidden=true;choose.hidden=false;choose.value='';
+  }
+  choose.addEventListener('change',async()=>{
+    const sel=choose.files[0],token=++pendingRead;
+    if(!sel)return;
+    if(!sel.size||sel.size>32000000){$('carry-tip').textContent='文件为空或过大，请换一份。';return;}
+    try{
+      const text=await sel.text();
+      if(token!==pendingRead||$('modal').hidden||$('carry181').hidden)return;
+      closeSheet();bridge?.('import181',text);
+    }catch{$('carry-tip').textContent='没有读到文件，原存档不受影响。';}
+  });
+  window.LabScreen=Object.freeze({load,attach,view,renameLab,openCloud,importLab,exportLab,localOnly,openGuide:()=>sheet('guide'),
+    audio:typeof window.AudioContext==='function' || typeof window.webkitAudioContext==='function'});
+  async function run(){
+    if(started||dead)return;
+    started=true;
+    clearTimeout(bootTimer);
+    $('online').hidden=true;
+    $('load-note').textContent=warm?'已核对游戏文件':'这次先联网玩';
+    meter(warm?64:10, warm?'把实验室的灯打开…':'正在打开实验室…');
+    try{
+      if(!window.LabStorySave || !window.LabStorySave.claim)throw new Error('Save bridge unavailable');
+      const acquired=await window.LabStorySave.claim();
+      if(dead)return;
+      if(!acquired){ $('splash').hidden=true;root.dataset.view='locked';return; }
+      engine=new Engine({
+        canvas:game,canvasResizePolicy:0,executable:'lab',focusCanvas:false,
+        experimentalVK:false,ensureCrossOriginIsolationHeaders:false,
+        fileSizes:Object.fromEntries(Object.entries(runtime).map(([file,v])=>[file,v.size])),
+        onProgress:(v,t)=>meter((warm?65:12)+(t?v/t:0)*(warm?30:82)),
+        onPrintError:(...args)=>{
+          window.LabStorySave?.engineError(...args);
+          console.error(...args);
+        },
+        onExit:()=>{if(!dead)fail('实验室关灯了。','重新打开后，可从最近的存档继续。');}
+      });
+      deadline=120000;
+      armStartup();
+      await engine.startGame();
+      meter(97,'海盗又把钥匙压住了…');
+    } catch(error){
+      console.error('Game could not start',error?.message||'unknown');
+      fail('实验室没能打开。','请联网重试。用 Safari 或 Chrome 直接打开，确保浏览器允许网站存储。');
+    }
+  }
+  $('safe').inert=true;
+  $('rescue').hidden=true;
+  if(!window.Engine || !window.WebAssembly){
+    fail('还差几个文件。','请联网重新打开，或换用更新版本的 Safari / Chrome。');return;
+  }
+  if(Engine.getMissingFeatures({threads:false}).length) {
+    fail('浏览器没能启动画面。','请用支持 WebGL 2 的 Safari 或 Chrome 打开，检查图形加速是否可用。');return;
+  }
+  // Prepare the verified copy first. The first visible page then reads the
+  // same chunks from the worker instead of paying for a second download.
+  armStartup();
+  if(window.LabOffline) LabOffline.start({build,onStatus:updateStatus});
+  else updateStatus({state:'unsupported',message:'离线功能未加载，暂时需要联网。'});
+})();

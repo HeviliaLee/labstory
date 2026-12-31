@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "实验室物语 v1.8.3",
+  "short_name": "实验室物语",
+  "description": "从九月第一次招生开始，带自己的课题组。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#112b50",
+  "theme_color": "#112b50",
+  "categories": [
+    "games",
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
+}
