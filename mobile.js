@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const {build, runtime, localOnly=false} = {"build":"1.8.4-371795794d","runtime":{"lab.wasm":{"gzip":true,"size":32012415,"parts":[{"url":"core-0-422e69ff99.dat","sha256":"422e69ff99894f7c9f359ea5c4e5d6a96e5c07bef337fcb2dd17df69e4887422","size":3145728},{"url":"core-1-397364ac62.dat","sha256":"397364ac62ca6f72629adc91b3d085d7545661811b34e49cca9b429a70765c3e","size":3145728},{"url":"core-2-c1f8286238.dat","sha256":"c1f8286238f7023d5f89a39512970af6a125a753f7dad94a5ad847d508ffca27","size":3145728},{"url":"core-3-97f8cb13b9.dat","sha256":"97f8cb13b9092807d0fc0e9c7382cff78526b9b2cc45f5d1260254e45eca8344","size":183023}]},"lab.pck":{"gzip":false,"size":24246084,"parts":[{"url":"data-0-3436cda099.dat","sha256":"3436cda099f0e554357facf5c56365a3e2e39e074077942b5c5c5ef59aba56b3","size":3145728},{"url":"data-1-f66d2c3ebe.dat","sha256":"f66d2c3ebece8956af62063d0fab1640cf7b3d352c5b6522bbb2868e91f34317","size":3145728},{"url":"data-2-8634a33608.dat","sha256":"8634a33608042bb008206ea2fbfa4b5e28901caec7480ca76f92424e5c14fbe3","size":3145728},{"url":"data-3-26fc33cf6d.dat","sha256":"26fc33cf6d09aa7f9b24c9f7e962098585967a2bcf4e7f66ac7c5b25e09e0887","size":3145728},{"url":"data-4-d1d4a9fa41.dat","sha256":"d1d4a9fa41a61007d9a96077942679511443fd05af6ae891656f49d119efaa39","size":3145728},{"url":"data-5-d37ed54e87.dat","sha256":"d37ed54e87bae5434e2951f7fc256c89536f8008e14e0e1cea45e8375bffed5f","size":3145728},{"url":"data-6-139b9b78f4.dat","sha256":"139b9b78f46ff2cc9244b78c7c2672e3d23211959e00555760909511cfa8a25c","size":3145728},{"url":"data-7-61faecebb6.dat","sha256":"61faecebb6c84ff1a4641290b8f63464aece7dc60d30cebee2b12854cc79eaef","size":2225988}]}},"localOnly":true};
+  const {build, runtime, localOnly=false} = {"build":"1.8.5-6364f8b8c2","runtime":{"lab.wasm":{"gzip":true,"size":32012415,"parts":[{"url":"core-0-422e69ff99.dat","sha256":"422e69ff99894f7c9f359ea5c4e5d6a96e5c07bef337fcb2dd17df69e4887422","size":3145728},{"url":"core-1-397364ac62.dat","sha256":"397364ac62ca6f72629adc91b3d085d7545661811b34e49cca9b429a70765c3e","size":3145728},{"url":"core-2-c1f8286238.dat","sha256":"c1f8286238f7023d5f89a39512970af6a125a753f7dad94a5ad847d508ffca27","size":3145728},{"url":"core-3-97f8cb13b9.dat","sha256":"97f8cb13b9092807d0fc0e9c7382cff78526b9b2cc45f5d1260254e45eca8344","size":183023}]},"lab.pck":{"gzip":false,"size":26105224,"parts":[{"url":"data-0-a5995a7eb6.dat","sha256":"a5995a7eb648319c7f5ec79412c8475f77f56517308ced7204f433bcc21180fa","size":3145728},{"url":"data-1-f66d2c3ebe.dat","sha256":"f66d2c3ebece8956af62063d0fab1640cf7b3d352c5b6522bbb2868e91f34317","size":3145728},{"url":"data-2-8634a33608.dat","sha256":"8634a33608042bb008206ea2fbfa4b5e28901caec7480ca76f92424e5c14fbe3","size":3145728},{"url":"data-3-26fc33cf6d.dat","sha256":"26fc33cf6d09aa7f9b24c9f7e962098585967a2bcf4e7f66ac7c5b25e09e0887","size":3145728},{"url":"data-4-b0424f3c6b.dat","sha256":"b0424f3c6b1a9d4f25f0212266ad70e83f5ba424b9a33b6568a6193770bf9b76","size":3145728},{"url":"data-5-42eaa3cc4e.dat","sha256":"42eaa3cc4e564abd3095f7d10e5d97af6b41dea177cc760324fe4d4c598f2020","size":3145728},{"url":"data-6-36921d75b8.dat","sha256":"36921d75b83cee468052b4ee667e7d03a3203fdc9048af95eb4fdec19d56a4ee","size":3145728},{"url":"data-7-f1133100d9.dat","sha256":"f1133100d9aef0769c8e7e5241c6dd35c06585ef83ce1c0e15097e58f4f9b942","size":3145728},{"url":"data-8-a0fec662b6.dat","sha256":"a0fec662b6d775f2ba14e5961f6f39737ec8a4edfe138dd662886c9e6a9b650b","size":939400}]}},"localOnly":true};
   const $ = id => document.getElementById(id);
   const root = document.documentElement, game = $('game');
   let bridge, engine, bootTimer, started=false, mounted=false, dead=false, decoder;
@@ -128,6 +128,7 @@
   function closeSheet(){
     if($('modal').hidden)return;
     $('lab-name').blur();
+    $('lab-name').readOnly=false;
     $('modal').hidden=true;
     $('safe').inert=false;
     game.focus({preventScroll:true});
@@ -142,10 +143,36 @@
   },true);
   document.addEventListener('keyup',e=>{if(!$('modal').hidden)e.stopPropagation();},true);
   let editing='name';
+  function copySeed(value){
+    const seed=String(value);
+    if(!/^\d{1,9}$/.test(seed))return;
+    editing='seed';
+    sheet('name');
+    const input=$('lab-name');
+    input.readOnly=true;
+    input.maxLength=9;
+    input.value=seed;
+    $('sheet-name').textContent='分享开局种子';
+    document.querySelector('label[for="lab-name"]').textContent='同一版本可重现开局。只复制数字，不分享进度。';
+    document.querySelector('#sign button[type=submit]').textContent='复制种子';
+    input.focus({preventScroll:true});input.select();
+  }
   $('sign').addEventListener('submit',event=>{
     event.preventDefault();
     const text=$('lab-name').value.normalize('NFC').trim();
     const command=editing;
+    if(command==='seed'){
+      const field=$('lab-name');
+      field.focus({preventScroll:true});field.select();
+      const done=()=>{if(editing==='seed' && !$('modal').hidden) document.querySelector('#sign button[type=submit]').textContent='已复制';};
+      const help=()=>{if(editing==='seed')document.querySelector('label[for="lab-name"]').textContent='长按下方数字，选择「复制」。';};
+      try{
+        if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(done,help);}
+        else if(document.execCommand('copy'))done();
+        else help();
+      }catch{help()}
+      return;
+    }
     closeSheet();bridge?.(command,text);
   });
   document.addEventListener('click',e=>{
@@ -360,7 +387,7 @@
       closeSheet();bridge?.('import181',text);
     }catch{$('carry-tip').textContent='没有读到文件，原存档不受影响。';}
   });
-  window.LabScreen=Object.freeze({load,attach,view,renameLab,editTitle,exportPicture,openPaper,openCloud,importLab,exportLab,localOnly,openGuide:()=>sheet('guide'),
+  window.LabScreen=Object.freeze({load,attach,view,copySeed,renameLab,editTitle,exportPicture,openPaper,openCloud,importLab,exportLab,localOnly,openGuide:()=>sheet('guide'),
     audio:typeof window.AudioContext==='function' || typeof window.webkitAudioContext==='function'});
   async function run(){
     if(started||dead)return;
@@ -378,7 +405,7 @@
         canvas:game,canvasResizePolicy:0,executable:'lab',focusCanvas:false,
         experimentalVK:false,ensureCrossOriginIsolationHeaders:false,
         fileSizes:Object.fromEntries(Object.entries(runtime).map(([file,v])=>[file,v.size])),
-        onProgress:(v,t)=>meter((warm?65:12)+(t?v/t:0)*(warm?30:82)),
+        onProgress:(v,t)=>meter((warm?65:12)+(t?v/t:0)*(warm?30:82), t && v>=t?'正在启动游戏引擎…':null),
         onPrintError:(...args)=>{
           window.LabStorySave?.engineError(...args);
           console.error(...args);
@@ -399,6 +426,24 @@
   if(!window.Engine || !window.WebAssembly){
     fail('还差几个文件。','请联网重新打开，或换用更新版本的 Safari / Chrome。');return;
   }
+  // The shipped engine uses v128 locals. Probe the actual feature before
+  // fetching either engine or content, even if the UA claims to be a Mac.
+  let hasVector=false;
+  try{
+    const probe=new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,23,1,21,0,253,12,...new Uint8Array(16),26,11]);
+    hasVector=WebAssembly.validate(probe);
+  }catch{}
+  if(!hasVector){
+    const safari=apple||/Safari\//.test(navigator.userAgent)&&!/Chrome\//.test(navigator.userAgent);
+    fail('请先更新浏览器。',safari?'需要 Safari 16.4 或以上的 SIMD 支持。请更新系统，保留网站数据。':'需要 WebAssembly SIMD。请更新浏览器后重试，保留网站数据。');
+    document.querySelectorAll('[data-state]').forEach(n=>n.textContent='浏览器不兼容');
+    return;
+  }
+  window.addEventListener('unhandledrejection',event=>{
+    if(!mounted && started && !dead && (event.reason?.name==='CompileError'||event.reason?.name==='LinkError')){
+      fail('引擎没能启动。','请更新系统或浏览器并重新打开，不要清除网站数据。');
+    }
+  });
   if(Engine.getMissingFeatures({threads:false}).length) {
     fail('浏览器没能启动画面。','请用支持 WebGL 2 的 Safari 或 Chrome 打开，检查图形加速是否可用。');return;
   }
