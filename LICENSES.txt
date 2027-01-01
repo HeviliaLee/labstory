@@ -1,4 +1,4 @@
-Lab Story · 实验室物语 · Mobile Web 1.8.5.1
+Lab Story · 实验室物语 · Mobile Web 1.8.5.2
 Built with Godot Engine 4.8 · https://godotengine.org/license/
 Noto Sans SC · https://github.com/google/fonts/tree/main/ofl/notosanssc
 Local source art, original gameplay code and interface effects.
